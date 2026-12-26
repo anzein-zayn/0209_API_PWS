@@ -3,6 +3,7 @@ const { Op } = require("sequelize");
 const { ok, okMeta, fail, noContent, halaman, cari, param } = require("../utils/response");
 const { like, parseId } = require("../utils/query");
 const { toInt, toFloat } = require("../utils/business");
+const storageService = require("../services/storageService");
 
 const KONDISI = ["baik", "rusak_ringan", "rusak_berat"];
 
@@ -115,13 +116,20 @@ async function create(req, res, next) {
     const kategori = await db.Kategori.findByPk(toInt(input.id_kategori));
     if (!kategori) return fail(res, "Kategori tidak ditemukan", 404);
 
+    // Upload gambar (multipart) setelah validasi, sebelum insert.
+    let gambarUrl = input.gambar_url;
+    if (req.file) {
+      const uploaded = await storageService.uploadUnitImage(req.file);
+      gambarUrl = uploaded.url;
+    }
+
     const row = await db.UnitAlat.create({
       id_kategori: toInt(input.id_kategori),
       nama_unit: input.nama_unit,
       stok,
       kondisi: input.kondisi,
       harga_per_hari: harga,
-      gambar_url: input.gambar_url,
+      gambar_url: gambarUrl,
     });
     return ok(res, await findUnitFormatted(row.id_unit), "Data berhasil ditambahkan", 201);
   } catch (err) {
@@ -160,14 +168,22 @@ async function update(req, res, next) {
     }
     if (has("gambar_url")) fields.gambar_url = d.gambar_url;
 
-    if (Object.keys(fields).length === 0) {
+    if (Object.keys(fields).length === 0 && !req.file) {
       return fail(res, "Tidak ada data yang diubah", 400);
     }
     if (fields.id_kategori !== undefined) {
       const kategori = await db.Kategori.findByPk(fields.id_kategori);
       if (!kategori) return fail(res, "Kategori tidak ditemukan", 404);
     }
+    const oldGambarUrl = row.gambar_url;
+    if (req.file) {
+      const uploaded = await storageService.uploadUnitImage(req.file);
+      fields.gambar_url = uploaded.url;
+    }
     await row.update(fields);
+    if (req.file && oldGambarUrl && oldGambarUrl !== fields.gambar_url) {
+      await storageService.deleteByUrl(oldGambarUrl);
+    }
     return ok(res, await findUnitFormatted(id), "Data berhasil diperbarui");
   } catch (err) {
     return next(err);
@@ -183,7 +199,9 @@ async function remove(req, res, next) {
     if (trx > 0) {
       return fail(res, "Unit masih terikat transaksi, tidak dapat dihapus", 409);
     }
+    const gambarUrl = row.gambar_url;
     await row.destroy();
+    if (gambarUrl) await storageService.deleteByUrl(gambarUrl);
     return noContent(res);
   } catch (err) {
     return next(err);

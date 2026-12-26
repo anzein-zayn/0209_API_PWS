@@ -1,0 +1,1171 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API SewaTenda",
+    "version": "2.0.0",
+    "description": "REST API penyewaan perlengkapan pendakian SewaTenda (Node.js/Express/PostgreSQL/Sequelize). Kontrak /v1 dipertahankan dari versi PHP agar aplikasi Mobile tetap kompatibel. Register dan login terlebih dahulu, lalu masukkan access token pada tombol Authorize. Role admin memiliki akses penuh; role staf hanya operasional (tidak dapat menghapus data dan tidak dapat membuat/ubah master kategori & unit alat)."
+  },
+  "servers": [{ "url": "/v1", "description": "Server aktif (localhost atau Vercel)" }],
+  "tags": [
+    { "name": "Auth", "description": "Autentikasi JWT" },
+    { "name": "Kategori" },
+    { "name": "Unit Alat" },
+    { "name": "Pelanggan" },
+    { "name": "Transaksi" },
+    { "name": "Pengembalian" },
+    { "name": "Monitoring" }
+  ],
+  "security": [{ "bearerAuth": [] }],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Monitoring"],
+        "summary": "Pemeriksaan server (tanpa token)",
+        "security": [],
+        "responses": {
+          "200": { "description": "Server sehat", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/HealthResponse" } } } }
+        }
+      }
+    },
+    "/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Registrasi akun staf baru",
+        "description": "Role pada body diabaikan; akun publik selalu dibuat sebagai staf. Hanya akun seed yang menjadi admin.",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterRequest" } } } },
+        "responses": {
+          "201": { "description": "Registrasi berhasil", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegisterResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Login dan memperoleh access + refresh token",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } } },
+        "responses": {
+          "200": { "description": "Login berhasil", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Perbarui access token (refresh token dirotasi)",
+        "description": "Refresh token lama dicabut dan pasangan token baru diterbitkan. Refresh token tersimpan sebagai hash SHA-256 di database.",
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RefreshRequest" } } } },
+        "responses": {
+          "200": { "description": "Access token diperbarui", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TokenResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Logout dan mencabut token",
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LogoutRequest" } } } },
+        "responses": {
+          "200": { "description": "Logout berhasil", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LogoutResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["Auth"],
+        "summary": "Data pengguna yang sedang login",
+        "responses": {
+          "200": { "description": "Data pengguna aktif", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MeResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/kategori": {
+      "get": {
+        "tags": ["Kategori"],
+        "summary": "Daftar kategori (search ?q=, pagination)",
+        "parameters": [
+          { "$ref": "#/components/parameters/SearchParam" },
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam" }
+        ],
+        "responses": {
+          "200": { "description": "Daftar kategori", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KategoriListResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Kategori"],
+        "summary": "Tambah kategori (admin)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KategoriInput" } } } },
+        "responses": {
+          "201": { "description": "Kategori ditambahkan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KategoriResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/kategori/{id}": {
+      "get": {
+        "tags": ["Kategori"],
+        "summary": "Detail kategori",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "description": "Detail kategori", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KategoriResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Kategori"],
+        "summary": "Ubah kategori (admin)",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KategoriUpdate" } } } },
+        "responses": {
+          "200": { "description": "Kategori diperbarui", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/KategoriResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "delete": {
+        "tags": ["Kategori"],
+        "summary": "Hapus kategori (admin) — 409 bila masih punya unit",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "204": { "description": "Kategori terhapus (tanpa body)" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/unit-alat": {
+      "get": {
+        "tags": ["Unit Alat"],
+        "summary": "Daftar unit (search ?q=, filter kategori_id & kondisi)",
+        "parameters": [
+          { "$ref": "#/components/parameters/SearchParam" },
+          { "name": "kategori_id", "in": "query", "schema": { "type": "integer" } },
+          { "name": "kondisi", "in": "query", "schema": { "$ref": "#/components/schemas/Kondisi" } },
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam" }
+        ],
+        "responses": {
+          "200": { "description": "Daftar unit alat", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitListResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Unit Alat"],
+        "summary": "Tambah unit (admin), boleh sertakan gambar multipart",
+        "description": "Kirim sebagai application/json, atau multipart/form-data dengan field file 'gambar' (JPG/PNG/WebP, maks 5 MB) yang disimpan ke Supabase Storage.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/UnitInput" } },
+            "multipart/form-data": { "schema": { "$ref": "#/components/schemas/UnitUpload" } }
+          }
+        },
+        "responses": {
+          "201": { "description": "Unit ditambahkan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" },
+          "503": { "description": "Storage gambar belum dikonfigurasi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/unit-alat/{id}": {
+      "get": {
+        "tags": ["Unit Alat"],
+        "summary": "Detail unit alat",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "description": "Detail unit", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Unit Alat"],
+        "summary": "Ubah unit (admin), boleh ganti gambar multipart",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/UnitUpdate" } },
+            "multipart/form-data": { "schema": { "$ref": "#/components/schemas/UnitUpdateUpload" } }
+          }
+        },
+        "responses": {
+          "200": { "description": "Unit diperbarui", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" },
+          "503": { "description": "Storage gambar belum dikonfigurasi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      },
+      "delete": {
+        "tags": ["Unit Alat"],
+        "summary": "Hapus unit (admin) — 409 bila terikat transaksi",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "204": { "description": "Unit terhapus (tanpa body)" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/unit-alat/{id}/stok": {
+      "patch": {
+        "tags": ["Unit Alat"],
+        "summary": "Sesuaikan stok (delta +/- atau stok absolut)",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StokInput" } } } },
+        "responses": {
+          "200": { "description": "Stok diperbarui", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UnitResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/pelanggan": {
+      "get": {
+        "tags": ["Pelanggan"],
+        "summary": "Daftar pelanggan (search ?q=, pagination)",
+        "parameters": [
+          { "$ref": "#/components/parameters/SearchParam" },
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam" }
+        ],
+        "responses": {
+          "200": { "description": "Daftar pelanggan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PelangganListResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Pelanggan"],
+        "summary": "Tambah pelanggan",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PelangganInput" } } } },
+        "responses": {
+          "201": { "description": "Pelanggan ditambahkan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PelangganResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/pelanggan/{id}": {
+      "get": {
+        "tags": ["Pelanggan"],
+        "summary": "Detail pelanggan",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "description": "Detail pelanggan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PelangganResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Pelanggan"],
+        "summary": "Ubah pelanggan",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PelangganUpdate" } } } },
+        "responses": {
+          "200": { "description": "Pelanggan diperbarui", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PelangganResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "delete": {
+        "tags": ["Pelanggan"],
+        "summary": "Hapus pelanggan (admin) — 409 bila punya transaksi",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "204": { "description": "Pelanggan terhapus (tanpa body)" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/pelanggan/{id}/transaksi": {
+      "get": {
+        "tags": ["Pelanggan"],
+        "summary": "Riwayat transaksi milik pelanggan",
+        "parameters": [
+          { "$ref": "#/components/parameters/IdParam" },
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam" }
+        ],
+        "responses": {
+          "200": { "description": "Riwayat transaksi pelanggan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PelangganTransaksiListResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/transaksi": {
+      "get": {
+        "tags": ["Transaksi"],
+        "summary": "Daftar transaksi (search ?q=, filter status & tanggal)",
+        "parameters": [
+          { "$ref": "#/components/parameters/SearchParam" },
+          { "name": "status", "in": "query", "schema": { "$ref": "#/components/schemas/StatusTransaksi" } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam" }
+        ],
+        "responses": {
+          "200": { "description": "Daftar transaksi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransaksiListResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Transaksi"],
+        "summary": "Buat transaksi (stok berkurang, total dihitung server)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransaksiInput" } } } },
+        "responses": {
+          "201": { "description": "Transaksi dibuat", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransaksiResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/transaksi/{id}": {
+      "get": {
+        "tags": ["Transaksi"],
+        "summary": "Detail transaksi",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "description": "Detail transaksi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransaksiResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Transaksi"],
+        "summary": "Ubah transaksi (stok dialokasikan ulang)",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransaksiUpdate" } } } },
+        "responses": {
+          "200": { "description": "Transaksi diperbarui", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransaksiResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "delete": {
+        "tags": ["Transaksi"],
+        "summary": "Hapus transaksi (admin) — stok dikembalikan; 409 bila sudah dikembalikan",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "204": { "description": "Transaksi terhapus (tanpa body)" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/transaksi/{id}/status": {
+      "patch": {
+        "tags": ["Transaksi"],
+        "summary": "Ubah status transaksi (stok menyesuaikan)",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StatusInput" } } } },
+        "responses": {
+          "200": { "description": "Status diperbarui", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StatusResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/transaksi/{id}/struk": {
+      "get": {
+        "tags": ["Transaksi"],
+        "summary": "Struk penyewaan PDF",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "description": "Dokumen PDF struk", "content": { "application/pdf": { "schema": { "type": "string", "format": "binary" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/pengembalian": {
+      "get": {
+        "tags": ["Pengembalian"],
+        "summary": "Daftar pengembalian (search ?q=, filter status_denda & tanggal)",
+        "parameters": [
+          { "$ref": "#/components/parameters/SearchParam" },
+          { "name": "status_denda", "in": "query", "schema": { "$ref": "#/components/schemas/StatusDenda" } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "$ref": "#/components/parameters/PageParam" },
+          { "$ref": "#/components/parameters/LimitParam" }
+        ],
+        "responses": {
+          "200": { "description": "Daftar pengembalian", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PengembalianListResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Pengembalian"],
+        "summary": "Catat pengembalian (denda dihitung server, stok kembali)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PengembalianInput" } } } },
+        "responses": {
+          "201": { "description": "Pengembalian dicatat", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PengembalianResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/pengembalian/{id}": {
+      "get": {
+        "tags": ["Pengembalian"],
+        "summary": "Detail pengembalian",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "200": { "description": "Detail pengembalian", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PengembalianResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "put": {
+        "tags": ["Pengembalian"],
+        "summary": "Ubah pengembalian (denda dihitung ulang)",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PengembalianUpdate" } } } },
+        "responses": {
+          "200": { "description": "Pengembalian diperbarui", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PengembalianResponse" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "delete": {
+        "tags": ["Pengembalian"],
+        "summary": "Hapus pengembalian (admin) — 409 bila denda belum lunas",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "responses": {
+          "204": { "description": "Pengembalian terhapus (tanpa body)" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/pengembalian/{id}/denda": {
+      "patch": {
+        "tags": ["Pengembalian"],
+        "summary": "Tandai denda lunas / belum dibayar",
+        "parameters": [{ "$ref": "#/components/parameters/IdParam" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StatusDendaInput" } } } },
+        "responses": {
+          "200": { "description": "Status denda diperbarui", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StatusDendaResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/dashboard/summary": {
+      "get": {
+        "tags": ["Monitoring"],
+        "summary": "Ringkasan dashboard",
+        "responses": {
+          "200": { "description": "Ringkasan dashboard", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DashboardResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/laporan/{jenis}": {
+      "get": {
+        "tags": ["Monitoring"],
+        "summary": "Laporan transaksi atau pengembalian (JSON/PDF/CSV)",
+        "description": "format=xlsx menghasilkan CSV (kompatibilitas versi PHP): Content-Type text/csv dengan filename laporan-<jenis>.csv.",
+        "parameters": [
+          { "name": "jenis", "in": "path", "required": true, "schema": { "type": "string", "enum": ["transaksi", "pengembalian"] } },
+          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "pdf", "xlsx"], "default": "json" } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dokumen laporan sesuai format",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/LaporanResponse" } },
+              "application/pdf": { "schema": { "type": "string", "format": "binary" } },
+              "text/csv": { "schema": { "type": "string" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "$ref": "#/components/responses/Validation" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "parameters": {
+      "IdParam": { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "PageParam": { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1, "minimum": 1 } },
+      "LimitParam": { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20, "minimum": 1, "maximum": 100 } },
+      "SearchParam": { "name": "q", "in": "query", "description": "Kata kunci pencarian (alias lama ?search= juga diterima)", "schema": { "type": "string" } }
+    },
+    "responses": {
+      "BadRequest": { "description": "Permintaan tidak valid", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "Unauthorized": { "description": "Token tidak ada, tidak valid, atau telah dicabut", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "Forbidden": { "description": "Role tidak memiliki hak akses ke endpoint ini", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "NotFound": { "description": "Data tidak ditemukan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "Conflict": { "description": "Konflik data (duplikat, stok kurang, atau masih terikat relasi)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "Validation": { "description": "Validasi gagal", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "ServerError": { "description": "Terjadi kesalahan pada server", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["success", "message"],
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "message": { "type": "string", "example": "Data tidak ditemukan" },
+          "errors": { "type": "object", "additionalProperties": { "type": "string" } }
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "data": { "type": "object", "properties": { "status": { "type": "string", "example": "ok" } } }
+        }
+      },
+      "Meta": {
+        "type": "object",
+        "properties": {
+          "page": { "type": "integer" },
+          "limit": { "type": "integer" },
+          "total": { "type": "integer" }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "required": ["nama", "email", "password"],
+        "properties": {
+          "nama": { "type": "string" },
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string", "format": "password", "minLength": 8 }
+        }
+      },
+      "RegisterData": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "email": { "type": "string" }
+        }
+      },
+      "RegisterResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/RegisterData" },
+          "message": { "type": "string" }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": { "type": "string", "format": "email" },
+          "password": { "type": "string", "format": "password" }
+        }
+      },
+      "RefreshRequest": {
+        "type": "object",
+        "required": ["refresh_token"],
+        "properties": { "refresh_token": { "type": "string" } }
+      },
+      "LogoutRequest": {
+        "type": "object",
+        "properties": { "refresh_token": { "type": "string" }, "description": "Bila kosong, semua refresh token pengguna dicabut." }
+      },
+      "AuthUser": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "email": { "type": "string" },
+          "role": { "type": "string", "enum": ["admin", "staf"] }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "email": { "type": "string" },
+          "role": { "type": "string", "enum": ["admin", "staf"] },
+          "aktif": { "type": "integer", "description": "1 = sesi aktif, 0 = telah logout/dicabut" }
+        }
+      },
+      "LoginData": {
+        "type": "object",
+        "properties": {
+          "access_token": { "type": "string" },
+          "refresh_token": { "type": "string" },
+          "token_type": { "type": "string", "example": "Bearer" },
+          "berlaku_hingga": { "type": "string", "format": "date-time" },
+          "expires_in": { "type": "integer", "description": "Sisa umur access token dalam detik" },
+          "user": { "$ref": "#/components/schemas/AuthUser" }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/LoginData" },
+          "message": { "type": "string" }
+        }
+      },
+      "TokenData": {
+        "type": "object",
+        "properties": {
+          "access_token": { "type": "string" },
+          "refresh_token": { "type": "string" },
+          "token_type": { "type": "string", "example": "Bearer" },
+          "berlaku_hingga": { "type": "string", "format": "date-time" },
+          "expires_in": { "type": "integer" }
+        }
+      },
+      "TokenResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/TokenData" },
+          "message": { "type": "string" }
+        }
+      },
+      "LogoutResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "type": "object", "nullable": true },
+          "message": { "type": "string" }
+        }
+      },
+      "MeResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/User" }
+        }
+      },
+      "Kondisi": { "type": "string", "enum": ["baik", "rusak_ringan", "rusak_berat"] },
+      "StatusTransaksi": { "type": "string", "enum": ["disewa", "dikembalikan", "terlambat"] },
+      "StatusDenda": { "type": "string", "enum": ["belum_bayar", "lunas"] },
+      "Kategori": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "deskripsi": { "type": "string", "nullable": true },
+          "ikon": { "type": "string", "nullable": true },
+          "aktif": { "type": "integer" },
+          "jumlah_unit": { "type": "integer" }
+        }
+      },
+      "KategoriInput": {
+        "type": "object",
+        "required": ["nama"],
+        "properties": {
+          "nama": { "type": "string" },
+          "deskripsi": { "type": "string", "nullable": true },
+          "ikon": { "type": "string", "nullable": true },
+          "aktif": { "type": "integer", "default": 1 }
+        }
+      },
+      "KategoriUpdate": {
+        "type": "object",
+        "properties": {
+          "nama": { "type": "string" },
+          "deskripsi": { "type": "string", "nullable": true },
+          "ikon": { "type": "string", "nullable": true },
+          "aktif": { "type": "integer" }
+        }
+      },
+      "KategoriResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/Kategori" },
+          "message": { "type": "string" }
+        }
+      },
+      "KategoriListResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/Kategori" } },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "KategoriRef": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "nama": { "type": "string", "nullable": true }
+        }
+      },
+      "UnitAlat": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "kategori_id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "stok": { "type": "integer" },
+          "kondisi": { "$ref": "#/components/schemas/Kondisi" },
+          "harga_sewa": { "type": "number", "format": "double" },
+          "gambar_url": { "type": "string", "format": "uri", "nullable": true },
+          "kategori": { "$ref": "#/components/schemas/KategoriRef" }
+        }
+      },
+      "UnitInput": {
+        "type": "object",
+        "required": ["kategori_id", "nama", "stok", "kondisi", "harga_sewa"],
+        "properties": {
+          "kategori_id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "stok": { "type": "integer", "minimum": 0 },
+          "kondisi": { "$ref": "#/components/schemas/Kondisi" },
+          "harga_sewa": { "type": "number", "format": "double", "minimum": 0 },
+          "gambar_url": { "type": "string", "format": "uri", "nullable": true }
+        }
+      },
+      "UnitUpdate": {
+        "type": "object",
+        "properties": {
+          "kategori_id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "stok": { "type": "integer", "minimum": 0 },
+          "kondisi": { "$ref": "#/components/schemas/Kondisi" },
+          "harga_sewa": { "type": "number", "format": "double", "minimum": 0 },
+          "gambar_url": { "type": "string", "format": "uri", "nullable": true }
+        }
+      },
+      "UnitUpload": {
+        "type": "object",
+        "required": ["kategori_id", "nama", "stok", "kondisi", "harga_sewa"],
+        "properties": {
+          "kategori_id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "stok": { "type": "integer" },
+          "kondisi": { "$ref": "#/components/schemas/Kondisi" },
+          "harga_sewa": { "type": "number" },
+          "gambar": { "type": "string", "format": "binary", "description": "File JPG/PNG/WebP maks 5 MB" }
+        }
+      },
+      "UnitUpdateUpload": {
+        "type": "object",
+        "properties": {
+          "kategori_id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "stok": { "type": "integer" },
+          "kondisi": { "$ref": "#/components/schemas/Kondisi" },
+          "harga_sewa": { "type": "number" },
+          "gambar": { "type": "string", "format": "binary" }
+        }
+      },
+      "UnitResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/UnitAlat" },
+          "message": { "type": "string" }
+        }
+      },
+      "UnitListResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/UnitAlat" } },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "StokInput": {
+        "type": "object",
+        "description": "Isi salah satu: delta (perubahan) atau stok (nilai absolut).",
+        "properties": {
+          "delta": { "type": "integer" },
+          "stok": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "Pelanggan": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "nama": { "type": "string" },
+          "no_telepon": { "type": "string" },
+          "alamat": { "type": "string", "nullable": true },
+          "catatan": { "type": "string", "nullable": true }
+        }
+      },
+      "PelangganInput": {
+        "type": "object",
+        "required": ["nama", "no_telepon"],
+        "properties": {
+          "nama": { "type": "string" },
+          "no_telepon": { "type": "string" },
+          "alamat": { "type": "string", "nullable": true },
+          "catatan": { "type": "string", "nullable": true }
+        }
+      },
+      "PelangganUpdate": {
+        "type": "object",
+        "properties": {
+          "nama": { "type": "string" },
+          "no_telepon": { "type": "string" },
+          "alamat": { "type": "string", "nullable": true },
+          "catatan": { "type": "string", "nullable": true }
+        }
+      },
+      "PelangganResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/Pelanggan" },
+          "message": { "type": "string" }
+        }
+      },
+      "PelangganListResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/Pelanggan" } },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "TransaksiPelangganRef": {
+        "type": "object",
+        "properties": {
+          "nama": { "type": "string", "nullable": true },
+          "telepon": { "type": "string" }
+        }
+      },
+      "TransaksiUnitRef": {
+        "type": "object",
+        "properties": {
+          "nama": { "type": "string", "nullable": true },
+          "harga_sewa": { "type": "number", "format": "double" }
+        }
+      },
+      "Transaksi": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "kode": { "type": "string", "example": "TRX-000001" },
+          "pelanggan_id": { "type": "integer" },
+          "unit_id": { "type": "integer" },
+          "jumlah": { "type": "integer" },
+          "tanggal_sewa": { "type": "string", "format": "date" },
+          "tanggal_rencana_kembali": { "type": "string", "format": "date" },
+          "total_biaya": { "type": "number", "format": "double" },
+          "status": { "$ref": "#/components/schemas/StatusTransaksi" },
+          "pelanggan": { "$ref": "#/components/schemas/TransaksiPelangganRef" },
+          "unit": { "$ref": "#/components/schemas/TransaksiUnitRef" }
+        }
+      },
+      "TransaksiInput": {
+        "type": "object",
+        "required": ["pelanggan_id", "unit_id", "jumlah", "tanggal_sewa", "tanggal_rencana_kembali"],
+        "properties": {
+          "pelanggan_id": { "type": "integer" },
+          "unit_id": { "type": "integer" },
+          "jumlah": { "type": "integer", "minimum": 1 },
+          "tanggal_sewa": { "type": "string", "format": "date" },
+          "tanggal_rencana_kembali": { "type": "string", "format": "date" }
+        }
+      },
+      "TransaksiUpdate": {
+        "type": "object",
+        "properties": {
+          "pelanggan_id": { "type": "integer" },
+          "unit_id": { "type": "integer" },
+          "jumlah": { "type": "integer", "minimum": 1 },
+          "tanggal_sewa": { "type": "string", "format": "date" },
+          "tanggal_rencana_kembali": { "type": "string", "format": "date" },
+          "status": { "$ref": "#/components/schemas/StatusTransaksi" }
+        }
+      },
+      "TransaksiResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/Transaksi" },
+          "message": { "type": "string" }
+        }
+      },
+      "TransaksiListResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/Transaksi" } },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "StatusInput": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "$ref": "#/components/schemas/StatusTransaksi" } }
+      },
+      "StatusResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer" },
+              "status": { "$ref": "#/components/schemas/StatusTransaksi" }
+            }
+          },
+          "message": { "type": "string" }
+        }
+      },
+      "PelangganTransaksiItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "pelanggan_id": { "type": "integer" },
+          "unit_id": { "type": "integer" },
+          "jumlah": { "type": "integer" },
+          "tanggal_sewa": { "type": "string", "format": "date" },
+          "tanggal_rencana_kembali": { "type": "string", "format": "date" },
+          "total_biaya": { "type": "number", "format": "double" },
+          "status": { "$ref": "#/components/schemas/StatusTransaksi" },
+          "kode": { "type": "string" }
+        }
+      },
+      "PelangganTransaksiListResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/PelangganTransaksiItem" } },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "Pengembalian": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "transaksi_id": { "type": "integer" },
+          "tanggal_aktual": { "type": "string", "format": "date" },
+          "terlambat_hari": { "type": "integer" },
+          "denda": { "type": "number", "format": "double" },
+          "status_denda": { "$ref": "#/components/schemas/StatusDenda" },
+          "catatan": { "type": "string", "nullable": true },
+          "tanggal_kembali_rencana": { "type": "string", "format": "date", "nullable": true },
+          "jumlah": { "type": "integer", "nullable": true },
+          "harga_per_hari": { "type": "number", "format": "double", "nullable": true },
+          "pelanggan_nama": { "type": "string", "nullable": true },
+          "nama_unit": { "type": "string", "nullable": true }
+        }
+      },
+      "PengembalianInput": {
+        "type": "object",
+        "required": ["transaksi_id", "tanggal_aktual"],
+        "properties": {
+          "transaksi_id": { "type": "integer" },
+          "tanggal_aktual": { "type": "string", "format": "date" },
+          "status_denda": { "$ref": "#/components/schemas/StatusDenda" },
+          "catatan": { "type": "string", "nullable": true }
+        }
+      },
+      "PengembalianUpdate": {
+        "type": "object",
+        "properties": {
+          "tanggal_aktual": { "type": "string", "format": "date" },
+          "status_denda": { "$ref": "#/components/schemas/StatusDenda" },
+          "catatan": { "type": "string", "nullable": true }
+        }
+      },
+      "PengembalianResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/Pengembalian" },
+          "message": { "type": "string" }
+        }
+      },
+      "PengembalianListResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/Pengembalian" } },
+          "meta": { "$ref": "#/components/schemas/Meta" }
+        }
+      },
+      "StatusDendaInput": {
+        "type": "object",
+        "required": ["status_denda"],
+        "properties": { "status_denda": { "$ref": "#/components/schemas/StatusDenda" } }
+      },
+      "StatusDendaResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer" },
+              "status_denda": { "$ref": "#/components/schemas/StatusDenda" }
+            }
+          },
+          "message": { "type": "string" }
+        }
+      },
+      "DashboardSummary": {
+        "type": "object",
+        "properties": {
+          "total_unit": { "type": "integer", "description": "Total stok seluruh unit" },
+          "transaksi_aktif": { "type": "integer" },
+          "terlambat": { "type": "integer" },
+          "total_denda_bulan_ini": { "type": "number", "format": "double" },
+          "total_transaksi": { "type": "integer" },
+          "total_pelanggan": { "type": "integer" }
+        }
+      },
+      "DashboardResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": { "$ref": "#/components/schemas/DashboardSummary" }
+        }
+      },
+      "LaporanTransaksiItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "tanggal_sewa": { "type": "string", "format": "date" },
+          "total_biaya": { "type": "number", "format": "double" },
+          "status": { "$ref": "#/components/schemas/StatusTransaksi" },
+          "kode": { "type": "string" }
+        }
+      },
+      "LaporanPengembalianItem": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "transaksi_id": { "type": "integer" },
+          "tanggal_aktual": { "type": "string", "format": "date" },
+          "terlambat_hari": { "type": "integer" },
+          "denda": { "type": "number", "format": "double" },
+          "status_denda": { "$ref": "#/components/schemas/StatusDenda" }
+        }
+      },
+      "LaporanMeta": {
+        "type": "object",
+        "properties": {
+          "jenis": { "type": "string", "enum": ["transaksi", "pengembalian"] },
+          "total": { "type": "integer" }
+        }
+      },
+      "LaporanResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "data": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                { "$ref": "#/components/schemas/LaporanTransaksiItem" },
+                { "$ref": "#/components/schemas/LaporanPengembalianItem" }
+              ]
+            }
+          },
+          "meta": { "$ref": "#/components/schemas/LaporanMeta" }
+        }
+      }
+    }
+  }
+}

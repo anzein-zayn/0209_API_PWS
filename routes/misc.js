@@ -3,7 +3,6 @@ const router = express.Router();
 const dashboardController = require("../controller/dashboardController");
 const laporanController = require("../controller/laporanController");
 const { authMiddleware } = require("../middleware/authMiddleware");
-const { ok } = require("../utils/response");
 
 // GET /health dipasang di index.js sebelum inisialisasi DB (healthcheck server).
 router.get("/dashboard", authMiddleware, dashboardController.summary);

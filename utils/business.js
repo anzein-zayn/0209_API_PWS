@@ -30,8 +30,8 @@ function diffDays(a, b) {
   return Math.round((tb - ta) / 86400000);
 }
 
-// hari_sewa PHP: (selisih hari) + 1, minimal 1 (hari H sampai H dihitung 1... sebenarnya
-// sewa Senin-kembali Senin = 1 hari menurut rumus ini; dipertahankan persis seperti PHP).
+// hari_sewa PHP: (selisih hari) + 1, minimal 1 — sewa dan kembali di hari yang
+// sama dihitung 1 hari, kembali keesokan hari dihitung 2 hari. Persis seperti PHP.
 function hariSewa(a, b) {
   return Math.max(1, diffDays(a, b) + 1);
 }

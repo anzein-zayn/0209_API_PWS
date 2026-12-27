@@ -227,7 +227,7 @@ project contoh yang sudah live.
 - Swagger UI: https://0209-api-pws.vercel.app/api-docs
 - ERD (G-Docs): `<isi link — sumber docs/ERD.md>`
 - Use Case (G-Docs): `<isi link — sumber docs/USE_CASE.md>`
-- SRS: `<isi link SRS SewaTenda untuk API ini>`
+- SRS: [`docs/SRS.md`](docs/SRS.md) (sumber untuk diunggah ke G-Docs: `<isi link>`)
 
 | Minggu | Progres |
 |---|---|

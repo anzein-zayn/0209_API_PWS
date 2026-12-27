@@ -10,16 +10,23 @@ const db = {};
 let sequelize;
 if (config.use_env_variable) {
   const connectionUrl = process.env[config.use_env_variable];
-  const url = new URL(connectionUrl);
-  url.searchParams.delete("sslmode"); // Supabase pooler: SSL diatur dialectOptions.
   const pg = require("pg");
-  sequelize = new Sequelize(url.toString(), {
-    ...config,
+  // Jangan reserialisasi URI lewat new URL().toString(): password dari Supabase
+  // dapat mengandung karakter khusus yang berubah bentuk saat di-encode ulang
+  // sehingga autentikasi gagal. Ambil field eksplisit dan decode password-nya.
+  const url = new URL(connectionUrl);
+  sequelize = new Sequelize({
+    database: decodeURIComponent(url.pathname.replace(/^\//, "")),
+    username: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    host: url.hostname,
+    port: url.port ? Number(url.port) : 5432,
     dialect: "postgres",
     dialectModule: pg,
     dialectOptions: {
       ssl: { require: true, rejectUnauthorized: false },
     },
+    logging: false,
   });
 } else {
   sequelize = new Sequelize({

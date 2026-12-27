@@ -5,23 +5,8 @@ module.exports = {
   async up(queryInterface, Sequelize) {
     const isPostgres = queryInterface.sequelize.getDialect() === "postgres";
 
-    if (isPostgres) {
-      await queryInterface.createEnum("enum_users_role", ["admin", "staf"]);
-      await queryInterface.createEnum("enum_unit_alat_kondisi", [
-        "baik",
-        "rusak_ringan",
-        "rusak_berat",
-      ]);
-      await queryInterface.createEnum("enum_transaksi_status", [
-        "disewa",
-        "dikembalikan",
-        "terlambat",
-      ]);
-      await queryInterface.createEnum("enum_pengembalian_status_denda", [
-        "belum_bayar",
-        "lunas",
-      ]);
-    }
+    // Di Sequelize 6, createTable dengan tipe ENUM pada PostgreSQL membuat
+    // tipe enum-nya sendiri (enum_<tabel>_<kolom>) secara otomatis.
     const ENUM = (name, values) =>
       isPostgres ? Sequelize.ENUM(...values) : Sequelize.STRING;
 
@@ -157,11 +142,6 @@ module.exports = {
     await queryInterface.dropTable("unit_alat");
     await queryInterface.dropTable("kategori");
     await queryInterface.dropTable("users");
-    if (queryInterface.sequelize.getDialect() === "postgres") {
-      await queryInterface.dropEnum("enum_pengembalian_status_denda");
-      await queryInterface.dropEnum("enum_transaksi_status");
-      await queryInterface.dropEnum("enum_unit_alat_kondisi");
-      await queryInterface.dropEnum("enum_users_role");
-    }
+    // Tipe ENUM PostgreSQL ikut terhapus bersama tabel/kolom pemiliknya.
   },
 };

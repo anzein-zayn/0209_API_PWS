@@ -1,3 +1,4 @@
+require("dotenv").config();
 const storageService = require("../services/storageService");
 
 // Membuat bucket Supabase Storage (public) bila belum ada.

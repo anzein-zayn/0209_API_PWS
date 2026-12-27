@@ -48,7 +48,6 @@ Sorotan pemenuhan syarat final project (PPT Semester Review & Final Project):
 ├── scripts/                  # seed.js, initStorage.js, checkDb.js
 ├── docs/                     # openapi.json, swagger.js, ERD.md, USE_CASE.md
 ├── tests/                    # api.test.js (integrasi end-to-end)
-├── vercel.json
 └── .env.example
 ```
 
@@ -197,24 +196,34 @@ Vercel tidak tercakup suite ini — diverifikasi manual setelah kredensial terse
 
 ## Deployment Vercel + Supabase
 
+Status live: **https://0209-api-pws.vercel.app** (project Vercel `0209-api-pws`,
+terhubung ke repo GitHub di bawah sehingga setiap push ke `main` ter-deploy otomatis).
+
 1. Push repository ini ke GitHub dengan nama **`0209_API_PWS`** (commit bertahap).
 2. Di Supabase: siapkan project, salin connection string ke `POSTGRES_URL` lokal,
    jalankan `npm run db:migrate`, `npm run db:seed`, dan `npm run storage:init`.
    Bucket `unit-alat` dibuat **public** oleh script; bila gagal, buat manual di
    dashboard Storage dengan nama yang sama dan akses public.
-3. Di Vercel: import repository GitHub, lalu tambahkan environment variables berikut:
+3. Di Vercel: import repository GitHub (preset **Express** terdeteksi otomatis dari
+   `package.json`), lalu tambahkan environment variables berikut:
    `POSTGRES_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRES`,
    `JWT_REFRESH_EXPIRES`, `TARIF_DENDA`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`,
    `SUPABASE_BUCKET`. (Variabel `SEED_*` hanya untuk menjalankan seed lokal.)
-4. Deploy, lalu verifikasi `https://<domain-vercel>/v1/health` dan
-   `https://<domain-vercel>/api-docs` dari browser tanpa login.
-   `vercel.json` me-rewrite semua path ke aplikasi Express (`index.js` mengekspor
-   `app` dan tidak membuka port saat `VERCEL` terpasang).
+4. Deploy, lalu verifikasi `https://0209-api-pws.vercel.app/v1/health` dan
+   `https://0209-api-pws.vercel.app/api-docs` dari browser tanpa login.
+
+Catatan deployment: sengaja **tidak** memakai `vercel.json` berisi rewrite ke
+`/index.js`, karena rewrite semacam itu mengganti path asli request menjadi
+`/index.js` di dalam function sehingga semua route `/v1/...` menjadi 404.
+Preset Express Vercel meneruskan path asli ke aplikasi (`index.js` mengekspor
+`app` dan tidak membuka port saat `VERCEL` terpasang) — pola yang sama dipakai
+project contoh yang sudah live.
 
 ## Pengumpulan & progres
 
-- Repository GitHub: `<isi link repo 0209_API_PWS>`
-- URL Vercel: `<isi link *.vercel.app>`
+- Repository GitHub: https://github.com/anzein-zayn/0209_API_PWS
+- URL Vercel: https://0209-api-pws.vercel.app
+- Swagger UI: https://0209-api-pws.vercel.app/api-docs
 - ERD (G-Docs): `<isi link — sumber docs/ERD.md>`
 - Use Case (G-Docs): `<isi link — sumber docs/USE_CASE.md>`
 - SRS: mengikuti dokumen SRS SewaTenda pada repository Mobile PAM.

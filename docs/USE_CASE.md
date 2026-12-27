@@ -2,8 +2,8 @@
 
 Sumber diagram untuk diunggah ke G-Docs pada pengumpulan. Aktor mengikuti
 matriks role di API: **Admin** (akses penuh) dan **Staf** (operasional,
-terbatas). Keduanya adalah pengguna aplikasi Mobile yang sama-sama login
-melalui API ini; `pelanggan` adalah data yang dikelola operator, bukan akun.
+terbatas). Keduanya login melalui API ini sebagai operator; `pelanggan`
+adalah data yang dikelola operator, bukan akun pengguna API.
 
 ```mermaid
 flowchart LR

@@ -3,7 +3,7 @@
   "info": {
     "title": "API SewaTenda",
     "version": "2.0.0",
-    "description": "REST API penyewaan perlengkapan pendakian SewaTenda (Node.js/Express/PostgreSQL/Sequelize). Kontrak /v1 dipertahankan dari versi PHP agar aplikasi Mobile tetap kompatibel. Register dan login terlebih dahulu, lalu masukkan access token pada tombol Authorize. Role admin memiliki akses penuh; role staf hanya operasional (tidak dapat menghapus data dan tidak dapat membuat/ubah master kategori & unit alat)."
+    "description": "REST API penyewaan perlengkapan pendakian SewaTenda (Node.js/Express/PostgreSQL/Sequelize). Kontrak /v1 dipertahankan dari versi PHP. Register dan login terlebih dahulu, lalu masukkan access token pada tombol Authorize. Role admin memiliki akses penuh; role staf hanya operasional (tidak dapat menghapus data dan tidak dapat membuat/ubah master kategori & unit alat)."
   },
   "servers": [{ "url": "/v1", "description": "Server aktif (localhost atau Vercel)" }],
   "tags": [

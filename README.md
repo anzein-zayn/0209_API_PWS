@@ -3,7 +3,8 @@
 **REST API backend aplikasi penyewaan perlengkapan pendakian SewaTenda**, dibangun dengan
 Node.js + Express + PostgreSQL + Sequelize sebagai project akhir Pengembangan Web Service.
 Versi ini adalah migrasi dari `0209_API_SewaTenda` (PHP native + MySQL) dengan **kontrak
-`/v1` yang dipertahankan persis** agar aplikasi Mobile PAM tetap kompatibel tanpa diubah.
+`/v1` yang dipertahankan persis**. API ini berdiri sendiri sebagai project akhir mata
+kuliah Pengembangan Web Service — bukan bagian dari integrasi aplikasi lain.
 
 Sorotan pemenuhan syarat final project (PPT Semester Review & Final Project):
 
@@ -226,7 +227,7 @@ project contoh yang sudah live.
 - Swagger UI: https://0209-api-pws.vercel.app/api-docs
 - ERD (G-Docs): `<isi link — sumber docs/ERD.md>`
 - Use Case (G-Docs): `<isi link — sumber docs/USE_CASE.md>`
-- SRS: mengikuti dokumen SRS SewaTenda pada repository Mobile PAM.
+- SRS: `<isi link SRS SewaTenda untuk API ini>`
 
 | Minggu | Progres |
 |---|---|
@@ -252,6 +253,6 @@ project contoh yang sudah live.
 | NIM | 20240140209 |
 | Kelas | C |
 | Program Studi | Teknologi Informasi |
-| Mata Kuliah | Pengembangan Web Service 2026 (project akhir) — backend untuk aplikasi Mobile SewaTenda (PAM) |
+| Mata Kuliah | Pengembangan Web Service 2026 (project akhir) — REST API standalone SewaTenda |
 | Dosen Pengampu | _<diisi>_ |
 | NIDN | _<diisi>_ |

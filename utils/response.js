@@ -1,4 +1,4 @@
-// Envelope respons meniru helpers.php versi PHP agar kontrak Mobile tidak berubah:
+// Envelope respons meniru helpers.php versi PHP agar kontrak /v1 tidak berubah:
 // sukses -> { success: true, data, message? } / { success, data, meta }
 // gagal  -> { success: false, message, errors? }
 

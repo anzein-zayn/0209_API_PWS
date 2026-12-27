@@ -3,8 +3,6 @@
 process.env.NODE_ENV = "test";
 process.env.JWT_ACCESS_SECRET = "test-access-secret";
 process.env.JWT_REFRESH_SECRET = "test-refresh-secret";
-delete process.env.SUPABASE_URL;
-delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
@@ -12,6 +10,11 @@ const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const db = require("../models");
 const app = require("../index");
+
+// Kosongkan setelah require: config memuat .env asli (bila ada) lewat dotenv,
+// dan skenario upload test harus melihat storage sebagai belum dikonfigurasi.
+delete process.env.SUPABASE_URL;
+delete process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 let server;
 let base;
